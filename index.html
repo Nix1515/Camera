@@ -10,34 +10,74 @@
       margin: 0;
       padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
-      background: #0d0d0d;
-      color: #ffffff;
+      background: #000;
+      color: #fff;
       display: flex;
       flex-direction: column;
       min-height: 100vh;
+      overflow-x: hidden;
     }
 
-    header {
+    /* Top Camera Toolbar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       padding: 12px 16px;
-      text-align: center;
-      background: #161616;
-      border-bottom: 1px solid #262626;
-      font-weight: 600;
-      font-size: 1.05rem;
+      background: rgba(15, 15, 15, 0.95);
+      border-bottom: 1px solid #222;
+      max-width: 600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .tool-btn {
+      background: #222;
+      color: #fff;
+      border: 1px solid #333;
+      padding: 6px 12px;
+      border-radius: 18px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .tool-btn.active {
+      background: #ffd60a;
+      color: #000;
+      border-color: #ffd60a;
+    }
+
+    /* Viewfinder Area */
+    .viewfinder-wrapper {
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 55vh;
+      padding: 8px 0;
     }
 
     .camera-container {
       position: relative;
       width: 100%;
-      max-width: 600px;
-      margin: 0 auto;
-      background: #000;
-      aspect-ratio: 3 / 4;
+      background: #111;
       overflow: hidden;
+      transition: aspect-ratio 0.25s ease;
+      aspect-ratio: 3 / 4;
     }
+
+    .camera-container.ratio-1-1 { aspect-ratio: 1 / 1; }
+    .camera-container.ratio-3-4 { aspect-ratio: 3 / 4; }
+    .camera-container.ratio-9-16 { aspect-ratio: 9 / 16; max-height: 70vh; width: auto; max-width: 100%; }
+    .camera-container.ratio-4-3 { aspect-ratio: 4 / 3; }
 
     video, .preview-img {
       width: 100%;
@@ -46,8 +86,66 @@
       display: block;
     }
 
+    video.mirror {
+      transform: scaleX(-1);
+    }
+
     .preview-img {
       display: none;
+    }
+
+    /* Rule of Thirds Grid */
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .grid-overlay.visible {
+      display: block;
+    }
+
+    .grid-overlay::before,
+    .grid-overlay::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .grid-overlay::before {
+      top: 33.33%;
+      bottom: 33.33%;
+      left: 0;
+      right: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.3);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+      background: none;
+    }
+
+    .grid-overlay::after {
+      left: 33.33%;
+      right: 33.33%;
+      top: 0;
+      bottom: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.3);
+      border-right: 1px solid rgba(255, 255, 255, 0.3);
+      background: none;
+    }
+
+    /* Shutter Flash Effect */
+    .flash-overlay {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease-out;
+    }
+
+    .flash-overlay.flash {
+      opacity: 0.9;
+      transition: none;
     }
 
     .status-badge {
@@ -55,60 +153,148 @@
       top: 12px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(0, 0, 0, 0.78);
       padding: 6px 14px;
       border-radius: 20px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       display: none;
       white-space: nowrap;
+      z-index: 10;
     }
 
+    .portrait-indicator {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 214, 10, 0.9);
+      color: #000;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 12px;
+      letter-spacing: 0.5px;
+      display: none;
+      pointer-events: none;
+    }
+
+    .portrait-indicator.visible {
+      display: block;
+    }
+
+    /* Mode Selector (Photo / Portrait) */
+    .mode-bar {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      padding: 10px 0 4px;
+      max-width: 600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .mode-btn {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
+    .mode-btn.active {
+      color: #ffd60a;
+    }
+
+    /* Bottom Shutter Controls */
     .controls {
       width: 100%;
       max-width: 600px;
       margin: 0 auto;
-      padding: 18px 16px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
+      padding: 12px 24px 20px;
     }
 
-    .btn-row {
+    .shutter-row {
       display: flex;
-      gap: 12px;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
       width: 100%;
     }
 
     .shutter-btn {
-      width: 72px;
-      height: 72px;
+      width: 74px;
+      height: 74px;
       border-radius: 50%;
-      border: 4px solid #ffffff;
-      background: #e53935;
+      border: 4px solid #fff;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
+      padding: 4px;
+    }
+
+    .shutter-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #fff;
       transition: transform 0.1s;
     }
 
-    .shutter-btn:active {
-      transform: scale(0.92);
+    .shutter-btn:active .shutter-inner {
+      transform: scale(0.88);
     }
 
-    .shutter-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
+    .icon-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .thumb-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      border: 2px solid #444;
+      background: #1a1a1a;
+      overflow: hidden;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .thumb-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .preview-actions {
+      display: none;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
     }
 
     .action-btn {
-      padding: 10px 18px;
-      border-radius: 8px;
+      padding: 12px 20px;
+      border-radius: 24px;
       border: none;
       background: #2b2b2b;
       color: #fff;
-      font-size: 0.9rem;
-      font-weight: 500;
+      font-size: 0.92rem;
+      font-weight: 600;
       cursor: pointer;
     }
 
@@ -121,12 +307,14 @@
       cursor: not-allowed;
     }
 
+    /* Device Gallery Section */
     .gallery-section {
       width: 100%;
       max-width: 600px;
       margin: 0 auto;
       padding: 16px;
-      border-top: 1px solid #262626;
+      border-top: 1px solid #222;
+      background: #0a0a0a;
     }
 
     .gallery-header {
@@ -134,8 +322,8 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 12px;
-      font-size: 0.95rem;
-      color: #ccc;
+      font-size: 0.9rem;
+      color: #bbb;
     }
 
     .gallery-grid {
@@ -146,7 +334,7 @@
 
     .gallery-item {
       position: relative;
-      border-radius: 6px;
+      border-radius: 8px;
       overflow: hidden;
       background: #1a1a1a;
       aspect-ratio: 3 / 4;
@@ -161,42 +349,69 @@
 
     .gallery-item a {
       position: absolute;
-      bottom: 4px;
-      right: 4px;
-      background: rgba(0, 0, 0, 0.7);
+      bottom: 6px;
+      right: 6px;
+      background: rgba(0, 0, 0, 0.78);
       color: #fff;
       text-decoration: none;
       font-size: 0.7rem;
-      padding: 3px 6px;
-      border-radius: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
     }
   </style>
 </head>
 <body>
 
-  <header>AI 4K Camera</header>
-
-  <div class="camera-container">
-    <video id="video" autoplay playsinline muted></video>
-    <img id="preview" class="preview-img" alt="Captured preview" />
-    <div id="statusBadge" class="status-badge"></div>
+  <!-- Top Controls: Ratio & Grid -->
+  <div class="top-bar">
+    <button id="ratioBtn" class="tool-btn">3:4</button>
+    <span style="font-size: 0.9rem; font-weight: 600; color: #ddd;">AI 4K Cam</span>
+    <button id="gridBtn" class="tool-btn">Grid</button>
   </div>
 
+  <!-- Camera Viewfinder -->
+  <div class="viewfinder-wrapper">
+    <div id="cameraContainer" class="camera-container ratio-3-4">
+      <video id="video" autoplay playsinline muted></video>
+      <img id="preview" class="preview-img" alt="Captured preview" />
+      <div id="gridOverlay" class="grid-overlay"></div>
+      <div id="flashOverlay" class="flash-overlay"></div>
+      <div id="portraitIndicator" class="portrait-indicator">PORTRAIT</div>
+      <div id="statusBadge" class="status-badge"></div>
+    </div>
+  </div>
+
+  <!-- Mode Switcher -->
+  <div class="mode-bar" id="modeBar">
+    <button class="mode-btn active" data-mode="photo">PHOTO</button>
+    <button class="mode-btn" data-mode="portrait">PORTRAIT</button>
+  </div>
+
+  <!-- Bottom Controls -->
   <div class="controls">
-    <div class="btn-row" id="liveControls">
-      <button id="captureBtn" class="shutter-btn" title="Take Photo"></button>
+    <div class="shutter-row" id="liveControls">
+      <button id="galleryJumpBtn" class="thumb-btn" title="Gallery">
+        <img id="lastThumb" src="" alt="" style="display: none;" />
+      </button>
+
+      <button id="captureBtn" class="shutter-btn" title="Take Photo">
+        <div class="shutter-inner"></div>
+      </button>
+
+      <button id="switchCamBtn" class="icon-btn" title="Switch Camera">↺</button>
     </div>
 
-    <div class="btn-row" id="previewControls" style="display: none;">
+    <div class="preview-actions" id="previewControls">
       <button id="retakeBtn" class="action-btn">Retake</button>
-      <button id="enhanceBtn" class="action-btn primary">Enhance to 4K &amp; Save</button>
+      <button id="enhanceBtn" class="action-btn primary">Enhance 4K &amp; Save</button>
     </div>
   </div>
 
-  <div class="gallery-section">
+  <!-- Local Storage Gallery -->
+  <div class="gallery-section" id="gallerySection">
     <div class="gallery-header">
       <span>Saved on Device (<span id="photoCount">0</span>)</span>
-      <button id="clearBtn" class="action-btn" style="padding: 4px 10px; font-size: 0.8rem;">Clear All</button>
+      <button id="clearBtn" class="tool-btn">Clear All</button>
     </div>
     <div id="gallery" class="gallery-grid"></div>
   </div>
@@ -204,20 +419,45 @@
   <canvas id="canvas" style="display: none;"></canvas>
 
   <script>
+    const cameraContainer = document.getElementById('cameraContainer');
     const video = document.getElementById('video');
     const preview = document.getElementById('preview');
     const canvas = document.getElementById('canvas');
+    const gridOverlay = document.getElementById('gridOverlay');
+    const flashOverlay = document.getElementById('flashOverlay');
+    const portraitIndicator = document.getElementById('portraitIndicator');
+    const statusBadge = document.getElementById('statusBadge');
+
+    const ratioBtn = document.getElementById('ratioBtn');
+    const gridBtn = document.getElementById('gridBtn');
+    const switchCamBtn = document.getElementById('switchCamBtn');
     const captureBtn = document.getElementById('captureBtn');
     const retakeBtn = document.getElementById('retakeBtn');
     const enhanceBtn = document.getElementById('enhanceBtn');
+    const modeBar = document.getElementById('modeBar');
+    const modeBtns = document.querySelectorAll('.mode-btn');
     const liveControls = document.getElementById('liveControls');
     const previewControls = document.getElementById('previewControls');
-    const statusBadge = document.getElementById('statusBadge');
+
     const gallery = document.getElementById('gallery');
+    const galleryJumpBtn = document.getElementById('galleryJumpBtn');
+    const gallerySection = document.getElementById('gallerySection');
+    const lastThumb = document.getElementById('lastThumb');
     const photoCount = document.getElementById('photoCount');
     const clearBtn = document.getElementById('clearBtn');
 
     const STORAGE_KEY = 'ai_4k_camera_photos';
+    const RATIOS = [
+      { label: '3:4', value: 3 / 4, cls: 'ratio-3-4' },
+      { label: '1:1', value: 1 / 1, cls: 'ratio-1-1' },
+      { label: '9:16', value: 9 / 16, cls: 'ratio-9-16' },
+      { label: '4:3', value: 4 / 3, cls: 'ratio-4-3' }
+    ];
+
+    let ratioIndex = 0;
+    let currentFacing = 'environment'; // 'environment' or 'user'
+    let currentMode = 'photo'; // 'photo' or 'portrait'
+    let currentStream = null;
     let currentBlob = null;
 
     function showStatus(text, autoHideMs = 0) {
@@ -232,45 +472,111 @@
       statusBadge.style.display = 'none';
     }
 
-    // 1. Start the back camera
+    // Start / Restart Camera Stream
     async function startCamera() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+      }
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        currentStream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: { ideal: 'environment' },
+            facingMode: { ideal: currentFacing },
             width: { ideal: 1920 },
             height: { ideal: 1080 }
           },
           audio: false
         });
-        video.srcObject = stream;
+        video.srcObject = currentStream;
+        video.classList.toggle('mirror', currentFacing === 'user');
       } catch (err) {
         showStatus('Camera error: ' + err.message);
       }
     }
 
-    // 2. Capture frame, resize & compress to WebP to save mobile data
+    // Switch Front / Back Camera
+    switchCamBtn.addEventListener('click', () => {
+      currentFacing = currentFacing === 'environment' ? 'user' : 'environment';
+      startCamera();
+    });
+
+    // Cycle Aspect Ratio
+    ratioBtn.addEventListener('click', () => {
+      cameraContainer.classList.remove(RATIOS[ratioIndex].cls);
+      ratioIndex = (ratioIndex + 1) % RATIOS.length;
+      const r = RATIOS[ratioIndex];
+      cameraContainer.classList.add(r.cls);
+      ratioBtn.textContent = r.label;
+    });
+
+    // Toggle Grid
+    gridBtn.addEventListener('click', () => {
+      gridOverlay.classList.toggle('visible');
+      gridBtn.classList.toggle('active');
+    });
+
+    // Switch Photo / Portrait Mode
+    modeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentMode = btn.dataset.mode;
+        portraitIndicator.classList.toggle('visible', currentMode === 'portrait');
+      });
+    });
+
+    // Jump to Gallery
+    galleryJumpBtn.addEventListener('click', () => {
+      gallerySection.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    // Capture Frame cropped to the exact selected Aspect Ratio
     captureBtn.addEventListener('click', () => {
-      if (!video.videoWidth) return;
+      if (!video.videoWidth || !video.videoHeight) return;
 
+      // Trigger shutter flash
+      flashOverlay.classList.add('flash');
+      setTimeout(() => flashOverlay.classList.remove('flash'), 60);
+
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const videoRatio = vw / vh;
+      const targetRatio = RATIOS[ratioIndex].value;
+
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+
+      if (videoRatio > targetRatio) {
+        sw = vh * targetRatio;
+        sx = (vw - sw) / 2;
+      } else {
+        sh = vw / targetRatio;
+        sy = (vh - sh) / 2;
+      }
+
+      // Limit max dimension to save mobile data before AI upload
       const maxDim = 1600;
-      let width = video.videoWidth;
-      let height = video.videoHeight;
-
-      if (width > maxDim || height > maxDim) {
-        if (width >= height) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
+      let outW = sw;
+      let outH = sh;
+      if (outW > maxDim || outH > maxDim) {
+        if (outW >= outH) {
+          outH = Math.round((outH * maxDim) / outW);
+          outW = maxDim;
         } else {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
+          outW = Math.round((outW * maxDim) / outH);
+          outH = maxDim;
         }
       }
 
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = outW;
+      canvas.height = outH;
       const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, width, height);
+
+      if (currentFacing === 'user') {
+        ctx.translate(outW, 0);
+        ctx.scale(-1, 1);
+      }
+
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
 
       canvas.toBlob((blob) => {
         if (!blob) return;
@@ -278,32 +584,37 @@
         preview.src = URL.createObjectURL(blob);
         video.style.display = 'none';
         preview.style.display = 'block';
+        gridOverlay.style.display = 'none';
+        modeBar.style.display = 'none';
         liveControls.style.display = 'none';
         previewControls.style.display = 'flex';
-      }, 'image/webp', 0.8);
+      }, 'image/webp', 0.82);
     });
 
-    // 3. Retake photo
+    // Retake Photo
     retakeBtn.addEventListener('click', () => {
       currentBlob = null;
       preview.style.display = 'none';
       video.style.display = 'block';
+      gridOverlay.style.display = '';
+      modeBar.style.display = 'flex';
       previewControls.style.display = 'none';
       liveControls.style.display = 'flex';
       hideStatus();
     });
 
-    // 4. Send photo to backend proxy for Gemini enhancement
+    // Send to Backend for Gemini 4K Enhancement
     enhanceBtn.addEventListener('click', async () => {
       if (!currentBlob) return;
 
       enhanceBtn.disabled = true;
       retakeBtn.disabled = true;
-      showStatus('Enhancing to 4K via AI...');
+      showStatus(currentMode === 'portrait' ? 'Enhancing Portrait to 4K...' : 'Enhancing to 4K via AI...');
 
       try {
         const formData = new FormData();
         formData.append('image', currentBlob, 'capture.webp');
+        formData.append('mode', currentMode);
 
         const response = await fetch('/api/enhance', {
           method: 'POST',
@@ -327,7 +638,7 @@
       }
     });
 
-    // 5. Save & render localStorage gallery
+    // LocalStorage Gallery Functions
     function getSavedPhotos() {
       try {
         return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
@@ -338,15 +649,11 @@
 
     function saveToLocalStorage(dataUrl) {
       const photos = getSavedPhotos();
-      photos.unshift({
-        id: Date.now(),
-        src: dataUrl
-      });
+      photos.unshift({ id: Date.now(), src: dataUrl });
 
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(photos));
-      } catch (err) {
-        // localStorage is usually ~5MB; remove oldest photos if full
+      } catch {
         while (photos.length > 1) {
           photos.pop();
           try {
@@ -365,6 +672,13 @@
       photoCount.textContent = photos.length;
       gallery.innerHTML = '';
 
+      if (photos.length > 0) {
+        lastThumb.src = photos[0].src;
+        lastThumb.style.display = 'block';
+      } else {
+        lastThumb.style.display = 'none';
+      }
+
       photos.forEach((photo) => {
         const item = document.createElement('div');
         item.className = 'gallery-item';
@@ -376,8 +690,10 @@
           preview.src = photo.src;
           video.style.display = 'none';
           preview.style.display = 'block';
+          modeBar.style.display = 'none';
           liveControls.style.display = 'none';
           previewControls.style.display = 'flex';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         };
 
         const dl = document.createElement('a');
