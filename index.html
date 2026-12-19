@@ -170,7 +170,7 @@
 
     <div class="processing-overlay" id="processingOverlay">
       <div class="spinner"></div>
-      <div>Auto-enhancing & warming to 4K...</div>
+      <div>High-Definition Crisp Enhance...</div>
     </div>
   </div>
 
@@ -229,7 +229,6 @@
         video.srcObject = currentStream;
         await video.play();
 
-        // Check if hardware torch/flashlight is supported
         const capabilities = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
         if (capabilities.torch) {
           torchSupported = true;
@@ -273,7 +272,7 @@
       if (!video.videoWidth || !video.videoHeight) return;
 
       processingOverlay.style.display = 'flex';
-      statusBadge.textContent = 'Cleaning & warming...';
+      statusBadge.textContent = 'Applying precision sharpening...';
 
       requestAnimationFrame(() => {
         setTimeout(() => {
@@ -282,7 +281,7 @@
       });
     });
 
-    // 4. Automatic 4K upscaling, sunlit warm glow, contrast balance & edge sharpening
+    // 4. Automatic 4K upscaling, sunlit warm glow, punchy contrast & aggressive edge sharpening
     function autoEnhanceTo4K(source, srcW, srcH) {
       const MAX_W = 3840;
       const MAX_H = 2160;
@@ -293,22 +292,22 @@
       offscreen.width = targetW;
       offscreen.height = targetH;
 
-      // High-quality interpolation + automatic contrast/brightness/clarity boost
+      // High contrast, brightness, and color pop
       offCtx.imageSmoothingEnabled = true;
       offCtx.imageSmoothingQuality = 'high';
-      offCtx.filter = 'contrast(114%) brightness(104%) saturate(108%)';
+      offCtx.filter = 'contrast(132%) brightness(110%) saturate(120%)';
       offCtx.drawImage(source, 0, 0, targetW, targetH);
       offCtx.filter = 'none';
 
-      // Subtle automatic sunlit warm glow pass
+      // Rich sunlit golden hour glow
       offCtx.save();
       offCtx.globalCompositeOperation = 'soft-light';
-      offCtx.fillStyle = 'rgba(255, 195, 110, 0.14)';
+      offCtx.fillStyle = 'rgba(255, 175, 80, 0.25)';
       offCtx.fillRect(0, 0, targetW, targetH);
       offCtx.restore();
 
-      // Automatic edge-sharpening convolution pass to recover crispness from soft/blurry frames
-      applyAutoSharpen(offCtx, targetW, targetH, 0.9);
+      // High-definition edge-sharpening convolution pass (strength 2.0 for maximum edge pop)
+      applyPrecisionSharpen(offCtx, targetW, targetH, 2.0);
 
       // Show enhanced 4K result
       resultCanvas.width = targetW;
@@ -329,8 +328,8 @@
       statusBadge.textContent = `Enhanced • ${targetW}×${targetH}`;
     }
 
-    // 3×3 edge-sharpening convolution matrix
-    function applyAutoSharpen(ctx, width, height, strength) {
+    // High-definition edge-sharpening convolution matrix
+    function applyPrecisionSharpen(ctx, width, height, strength) {
       const imageData = ctx.getImageData(0, 0, width, height);
       const data = imageData.data;
       const copy = new Uint8ClampedArray(data);
