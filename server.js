@@ -16,12 +16,21 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 // Serve index.html and static files from the current folder
 app.use(express.static('.'));
 
+const PROMPTS = {
+  photo:
+    'Enhance and restore this photograph into crisp, clear, high-resolution 4K quality. Remove blur, noise, and low-camera artifacts while preserving the exact subjects, faces, colors, and composition.',
+  portrait:
+    'Enhance and restore this portrait photograph into crisp, clear, high-resolution 4K quality. Remove blur, noise, and low-camera artifacts, keep the subject and facial details sharp, and apply natural, professional DSLR portrait bokeh blur to the background while preserving identity, skin tones, and framing.'
+};
+
 app.post('/api/enhance', upload.single('image'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No image uploaded.' });
     }
 
+    const mode = req.body?.mode === 'portrait' ? 'portrait' : 'photo';
+    const promptText = PROMPTS[mode];
     const base64Input = req.file.buffer.toString('base64');
 
     const response = await ai.models.generateContent({
@@ -30,9 +39,7 @@ app.post('/api/enhance', upload.single('image'), async (req, res) => {
         {
           role: 'user',
           parts: [
-            {
-              text: 'Enhance and restore this photograph into crisp, clear, high-resolution 4K quality. Remove blur, noise, and low-camera artifacts while preserving the exact subjects, faces, colors, and composition.'
-            },
+            { text: promptText },
             {
               inlineData: {
                 mimeType: req.file.mimetype || 'image/webp',
@@ -55,6 +62,7 @@ app.post('/api/enhance', upload.single('image'), async (req, res) => {
     }
 
     res.json({
+      mode,
       mimeType: imagePart.inlineData.mimeType || 'image/png',
       imageBase64: imagePart.inlineData.data
     });
