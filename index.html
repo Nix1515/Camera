@@ -55,6 +55,7 @@
       letter-spacing: 0.02em;
       z-index: 10;
       pointer-events: none;
+      white-space: nowrap;
     }
 
     /* Bottom camera controls */
@@ -109,18 +110,32 @@
     .action-btn.primary { background: #10b981; }
     .action-btn:active { opacity: 0.85; }
 
-    /* Small flip camera button */
-    #switchCamBtn {
+    /* Side icon buttons (Torch & Switch Camera) */
+    .icon-btn {
       position: absolute;
-      right: 24px;
       background: rgba(255, 255, 255, 0.15);
       color: #fff;
       border: none;
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      font-size: 1.1rem;
+      font-size: 1.15rem;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    #torchBtn {
+      left: 24px;
+      display: none;
+    }
+    #torchBtn.active {
+      background: #f59e0b;
+      color: #000;
+    }
+    #switchCamBtn {
+      right: 24px;
     }
 
     /* Processing overlay */
@@ -140,7 +155,7 @@
       width: 36px;
       height: 36px;
       border: 4px solid rgba(255, 255, 255, 0.2);
-      border-top-color: #10b981;
+      border-top-color: #f59e0b;
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
@@ -155,15 +170,16 @@
 
     <div class="processing-overlay" id="processingOverlay">
       <div class="spinner"></div>
-      <div>Auto-enhancing to 4K...</div>
+      <div>Auto-enhancing & warming to 4K...</div>
     </div>
   </div>
 
   <div class="controls">
+    <button class="icon-btn" id="torchBtn" title="Toggle Flashlight">🔦</button>
     <button class="action-btn" id="retakeBtn">Retake</button>
     <button id="captureBtn" title="Capture & Auto-Enhance 4K" disabled></button>
     <button class="action-btn primary" id="downloadBtn">Save 4K</button>
-    <button id="switchCamBtn" title="Switch Camera">↻</button>
+    <button class="icon-btn" id="switchCamBtn" title="Switch Camera">↻</button>
   </div>
 
   <script>
@@ -175,12 +191,16 @@
     const retakeBtn = document.getElementById('retakeBtn');
     const downloadBtn = document.getElementById('downloadBtn');
     const switchCamBtn = document.getElementById('switchCamBtn');
+    const torchBtn = document.getElementById('torchBtn');
 
     const offscreen = document.createElement('canvas');
     const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
     const outCtx = resultCanvas.getContext('2d');
 
     let currentStream = null;
+    let videoTrack = null;
+    let torchSupported = false;
+    let torchOn = false;
     let useFrontCamera = false;
 
     // 1. Automatically start camera on load
@@ -188,6 +208,10 @@
       if (currentStream) {
         currentStream.getTracks().forEach(track => track.stop());
       }
+      torchOn = false;
+      torchSupported = false;
+      torchBtn.classList.remove('active');
+      torchBtn.style.display = 'none';
       statusBadge.textContent = 'Starting camera...';
       captureBtn.disabled = true;
 
@@ -201,13 +225,21 @@
           audio: false
         };
         currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+        videoTrack = currentStream.getVideoTracks()[0];
         video.srcObject = currentStream;
         await video.play();
+
+        // Check if hardware torch/flashlight is supported
+        const capabilities = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+        if (capabilities.torch) {
+          torchSupported = true;
+          torchBtn.style.display = 'flex';
+        }
 
         video.style.display = 'block';
         resultCanvas.style.display = 'none';
         captureBtn.style.display = 'block';
-        switchCamBtn.style.display = 'block';
+        switchCamBtn.style.display = 'flex';
         retakeBtn.style.display = 'none';
         downloadBtn.style.display = 'none';
 
@@ -219,14 +251,30 @@
       }
     }
 
-    // 2. Capture frame & automatically clean/sharpen to 4K
+    // 2. Toggle Flashlight / Torch
+    torchBtn.addEventListener('click', async () => {
+      if (!videoTrack || !torchSupported) return;
+      try {
+        torchOn = !torchOn;
+        await videoTrack.applyConstraints({
+          advanced: [{ torch: torchOn }]
+        });
+        torchBtn.classList.toggle('active', torchOn);
+        statusBadge.textContent = torchOn ? 'Flashlight ON' : 'Live • Auto 4K Ready';
+      } catch (err) {
+        torchOn = false;
+        torchBtn.classList.remove('active');
+        console.error('Torch toggle failed:', err);
+      }
+    });
+
+    // 3. Capture frame & automatically clean/warm/sharpen to 4K
     captureBtn.addEventListener('click', () => {
       if (!video.videoWidth || !video.videoHeight) return;
 
       processingOverlay.style.display = 'flex';
-      statusBadge.textContent = 'Cleaning & upscaling...';
+      statusBadge.textContent = 'Cleaning & warming...';
 
-      // Allow UI overlay to render before heavy pixel pass
       requestAnimationFrame(() => {
         setTimeout(() => {
           autoEnhanceTo4K(video, video.videoWidth, video.videoHeight);
@@ -234,7 +282,7 @@
       });
     });
 
-    // 3. Automatic 4K upscaling, contrast balance, and edge sharpening
+    // 4. Automatic 4K upscaling, sunlit warm glow, contrast balance & edge sharpening
     function autoEnhanceTo4K(source, srcW, srcH) {
       const MAX_W = 3840;
       const MAX_H = 2160;
@@ -245,14 +293,21 @@
       offscreen.width = targetW;
       offscreen.height = targetH;
 
-      // High-quality interpolation + subtle automatic contrast/brightness/clarity boost
+      // High-quality interpolation + automatic contrast/brightness/clarity boost
       offCtx.imageSmoothingEnabled = true;
       offCtx.imageSmoothingQuality = 'high';
-      offCtx.filter = 'contrast(114%) brightness(103%) saturate(106%)';
+      offCtx.filter = 'contrast(114%) brightness(104%) saturate(108%)';
       offCtx.drawImage(source, 0, 0, targetW, targetH);
       offCtx.filter = 'none';
 
-      // Automatic multi-strength unsharp/de-blur convolution pass
+      // Subtle automatic sunlit warm glow pass
+      offCtx.save();
+      offCtx.globalCompositeOperation = 'soft-light';
+      offCtx.fillStyle = 'rgba(255, 195, 110, 0.14)';
+      offCtx.fillRect(0, 0, targetW, targetH);
+      offCtx.restore();
+
+      // Automatic edge-sharpening convolution pass to recover crispness from soft/blurry frames
       applyAutoSharpen(offCtx, targetW, targetH, 0.9);
 
       // Show enhanced 4K result
@@ -267,13 +322,14 @@
       // Switch buttons to Review mode
       captureBtn.style.display = 'none';
       switchCamBtn.style.display = 'none';
+      torchBtn.style.display = 'none';
       retakeBtn.style.display = 'inline-block';
       downloadBtn.style.display = 'inline-block';
 
       statusBadge.textContent = `Enhanced • ${targetW}×${targetH}`;
     }
 
-    // 3×3 edge-sharpening convolution matrix to recover crispness from soft/blurry frames
+    // 3×3 edge-sharpening convolution matrix
     function applyAutoSharpen(ctx, width, height, strength) {
       const imageData = ctx.getImageData(0, 0, width, height);
       const data = imageData.data;
@@ -300,24 +356,25 @@
       ctx.putImageData(imageData, 0, 0);
     }
 
-    // 4. Retake returns straight to live camera
+    // 5. Retake returns straight to live camera
     retakeBtn.addEventListener('click', () => {
       video.style.display = 'block';
       resultCanvas.style.display = 'none';
       captureBtn.style.display = 'block';
-      switchCamBtn.style.display = 'block';
+      switchCamBtn.style.display = 'flex';
+      if (torchSupported) torchBtn.style.display = 'flex';
       retakeBtn.style.display = 'none';
       downloadBtn.style.display = 'none';
-      statusBadge.textContent = 'Live • Auto 4K Ready';
+      statusBadge.textContent = torchOn ? 'Flashlight ON' : 'Live • Auto 4K Ready';
     });
 
-    // 5. Switch front/back camera
+    // 6. Switch front/back camera
     switchCamBtn.addEventListener('click', () => {
       useFrontCamera = !useFrontCamera;
       startCamera();
     });
 
-    // 6. Save enhanced 4K image locally
+    // 7. Save enhanced 4K image locally
     downloadBtn.addEventListener('click', () => {
       const link = document.createElement('a');
       link.download = `auto-4k-${Date.now()}.png`;
