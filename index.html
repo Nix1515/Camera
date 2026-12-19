@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI 4K Camera</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: #0d0d0d;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 12px 16px;
+      text-align: center;
+      background: #161616;
+      border-bottom: 1px solid #262626;
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+
+    .camera-container {
+      position: relative;
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      background: #000;
+      aspect-ratio: 3 / 4;
+      overflow: hidden;
+    }
+
+    video, .preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .preview-img {
+      display: none;
+    }
+
+    .status-badge {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.72);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      display: none;
+      white-space: nowrap;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .shutter-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 4px solid #ffffff;
+      background: #e53935;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+
+    .shutter-btn:active {
+      transform: scale(0.92);
+    }
+
+    .shutter-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .action-btn {
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: none;
+      background: #2b2b2b;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .action-btn.primary {
+      background: #1a73e8;
+    }
+
+    .action-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .gallery-section {
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 16px;
+      border-top: 1px solid #262626;
+    }
+
+    .gallery-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.95rem;
+      color: #ccc;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .gallery-item {
+      position: relative;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #1a1a1a;
+      aspect-ratio: 3 / 4;
+    }
+
+    .gallery-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      cursor: pointer;
+    }
+
+    .gallery-item a {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      background: rgba(0, 0, 0, 0.7);
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.7rem;
+      padding: 3px 6px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>AI 4K Camera</header>
+
+  <div class="camera-container">
+    <video id="video" autoplay playsinline muted></video>
+    <img id="preview" class="preview-img" alt="Captured preview" />
+    <div id="statusBadge" class="status-badge"></div>
+  </div>
+
+  <div class="controls">
+    <div class="btn-row" id="liveControls">
+      <button id="captureBtn" class="shutter-btn" title="Take Photo"></button>
+    </div>
+
+    <div class="btn-row" id="previewControls" style="display: none;">
+      <button id="retakeBtn" class="action-btn">Retake</button>
+      <button id="enhanceBtn" class="action-btn primary">Enhance to 4K &amp; Save</button>
+    </div>
+  </div>
+
+  <div class="gallery-section">
+    <div class="gallery-header">
+      <span>Saved on Device (<span id="photoCount">0</span>)</span>
+      <button id="clearBtn" class="action-btn" style="padding: 4px 10px; font-size: 0.8rem;">Clear All</button>
+    </div>
+    <div id="gallery" class="gallery-grid"></div>
+  </div>
+
+  <canvas id="canvas" style="display: none;"></canvas>
+
+  <script>
+    const video = document.getElementById('video');
+    const preview = document.getElementById('preview');
+    const canvas = document.getElementById('canvas');
+    const captureBtn = document.getElementById('captureBtn');
+    const retakeBtn = document.getElementById('retakeBtn');
+    const enhanceBtn = document.getElementById('enhanceBtn');
+    const liveControls = document.getElementById('liveControls');
+    const previewControls = document.getElementById('previewControls');
+    const statusBadge = document.getElementById('statusBadge');
+    const gallery = document.getElementById('gallery');
+    const photoCount = document.getElementById('photoCount');
+    const clearBtn = document.getElementById('clearBtn');
+
+    const STORAGE_KEY = 'ai_4k_camera_photos';
+    let currentBlob = null;
+
+    function showStatus(text, autoHideMs = 0) {
+      statusBadge.textContent = text;
+      statusBadge.style.display = 'block';
+      if (autoHideMs > 0) {
+        setTimeout(() => { statusBadge.style.display = 'none'; }, autoHideMs);
+      }
+    }
+
+    function hideStatus() {
+      statusBadge.style.display = 'none';
+    }
+
+    // 1. Start the back camera
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        video.srcObject = stream;
+      } catch (err) {
+        showStatus('Camera error: ' + err.message);
+      }
+    }
+
+    // 2. Capture frame, resize & compress to WebP to save mobile data
+    captureBtn.addEventListener('click', () => {
+      if (!video.videoWidth) return;
+
+      const maxDim = 1600;
+      let width = video.videoWidth;
+      let height = video.videoHeight;
+
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, width, height);
+
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        currentBlob = blob;
+        preview.src = URL.createObjectURL(blob);
+        video.style.display = 'none';
+        preview.style.display = 'block';
+        liveControls.style.display = 'none';
+        previewControls.style.display = 'flex';
+      }, 'image/webp', 0.8);
+    });
+
+    // 3. Retake photo
+    retakeBtn.addEventListener('click', () => {
+      currentBlob = null;
+      preview.style.display = 'none';
+      video.style.display = 'block';
+      previewControls.style.display = 'none';
+      liveControls.style.display = 'flex';
+      hideStatus();
+    });
+
+    // 4. Send photo to backend proxy for Gemini enhancement
+    enhanceBtn.addEventListener('click', async () => {
+      if (!currentBlob) return;
+
+      enhanceBtn.disabled = true;
+      retakeBtn.disabled = true;
+      showStatus('Enhancing to 4K via AI...');
+
+      try {
+        const formData = new FormData();
+        formData.append('image', currentBlob, 'capture.webp');
+
+        const response = await fetch('/api/enhance', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Enhancement failed');
+        }
+
+        const dataUrl = `data:${data.mimeType};base64,${data.imageBase64}`;
+        preview.src = dataUrl;
+        saveToLocalStorage(dataUrl);
+        showStatus('Saved to device!', 2500);
+      } catch (err) {
+        showStatus('Error: ' + err.message, 4000);
+      } finally {
+        enhanceBtn.disabled = false;
+        retakeBtn.disabled = false;
+      }
+    });
+
+    // 5. Save & render localStorage gallery
+    function getSavedPhotos() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveToLocalStorage(dataUrl) {
+      const photos = getSavedPhotos();
+      photos.unshift({
+        id: Date.now(),
+        src: dataUrl
+      });
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(photos));
+      } catch (err) {
+        // localStorage is usually ~5MB; remove oldest photos if full
+        while (photos.length > 1) {
+          photos.pop();
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(photos));
+            break;
+          } catch {}
+        }
+        showStatus('Storage full — oldest photo removed', 3000);
+      }
+
+      renderGallery();
+    }
+
+    function renderGallery() {
+      const photos = getSavedPhotos();
+      photoCount.textContent = photos.length;
+      gallery.innerHTML = '';
+
+      photos.forEach((photo) => {
+        const item = document.createElement('div');
+        item.className = 'gallery-item';
+
+        const img = document.createElement('img');
+        img.src = photo.src;
+        img.alt = 'Enhanced photo';
+        img.onclick = () => {
+          preview.src = photo.src;
+          video.style.display = 'none';
+          preview.style.display = 'block';
+          liveControls.style.display = 'none';
+          previewControls.style.display = 'flex';
+        };
+
+        const dl = document.createElement('a');
+        dl.href = photo.src;
+        dl.download = `ai-4k-${photo.id}.webp`;
+        dl.textContent = 'Save';
+
+        item.appendChild(img);
+        item.appendChild(dl);
+        gallery.appendChild(item);
+      });
+    }
+
+    clearBtn.addEventListener('click', () => {
+      if (confirm('Delete all saved photos from this device?')) {
+        localStorage.removeItem(STORAGE_KEY);
+        renderGallery();
+      }
+    });
+
+    startCamera();
+    renderGallery();
+  </script>
+</body>
+</html>
