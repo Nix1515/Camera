@@ -2,275 +2,282 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Client-Side 4K Enhancer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Auto 4K Camera</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 24px;
-      min-height: 100vh;
-    }
-    h1 { font-size: 1.5rem; margin-bottom: 16px; }
-    .container {
-      width: 100%;
-      max-width: 960px;
-      background: #1e293b;
-      padding: 20px;
-      border-radius: 12px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
-    }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 16px;
-      align-items: center;
-    }
-    button, .file-label {
-      background: #3b82f6;
-      color: white;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.9rem;
-    }
-    button:hover, .file-label:hover { background: #2563eb; }
-    button:disabled { background: #475569; cursor: not-allowed; }
-    button.success { background: #10b981; }
-    button.success:hover { background: #059669; }
-    input[type="file"] { display: none; }
-
-    .sliders {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
-      margin-bottom: 16px;
-      font-size: 0.85rem;
-      color: #cbd5e1;
-    }
-    .slider-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
-
-    .preview-area {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    @media (max-width: 700px) { .preview-area { grid-template-columns: 1fr; } }
-    .box {
-      background: #0f172a;
-      border-radius: 8px;
+      background: #000;
+      color: #fff;
+      height: 100dvh;
+      width: 100vw;
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      min-height: 220px;
+      justify-content: space-between;
     }
-    .box-label {
-      padding: 6px 12px;
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      background: #334155;
-      color: #e2e8f0;
-    }
-    video, canvas {
+
+    /* Full-screen camera viewfinder */
+    .viewport {
+      position: relative;
+      flex: 1;
       width: 100%;
-      height: auto;
-      display: block;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    video, canvas#resultCanvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    canvas#resultCanvas {
+      display: none;
       object-fit: contain;
+      background: #000;
     }
-    #sourceCanvas { display: none; }
-    #status {
-      margin-top: 12px;
-      font-size: 0.85rem;
-      color: #94a3b8;
+
+    /* Top status pill */
+    .status-badge {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      z-index: 10;
+      pointer-events: none;
     }
+
+    /* Bottom camera controls */
+    .controls {
+      position: relative;
+      height: 110px;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+      padding: 16px;
+      z-index: 10;
+    }
+
+    /* Shutter button */
+    #captureBtn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: #fff;
+      border: 4px solid #334155;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+      position: relative;
+    }
+    #captureBtn:active { transform: scale(0.92); }
+    #captureBtn::after {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 2px solid #000;
+    }
+    #captureBtn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Secondary action buttons */
+    .action-btn {
+      background: #1e293b;
+      color: #fff;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+    }
+    .action-btn.primary { background: #10b981; }
+    .action-btn:active { opacity: 0.85; }
+
+    /* Small flip camera button */
+    #switchCamBtn {
+      position: absolute;
+      right: 24px;
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    /* Processing overlay */
+    .processing-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 20;
+    }
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 4px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #10b981;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
-  <h1>Client-Side 4K Enhancer</h1>
+  <div class="viewport">
+    <div class="status-badge" id="statusBadge">Starting camera...</div>
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="resultCanvas"></canvas>
 
-  <div class="container">
-    <div class="controls">
-      <button id="startCamBtn">Start Camera</button>
-      <button id="captureBtn" disabled>Capture & Enhance 4K</button>
-      <label class="file-label">
-        Upload Image
-        <input type="file" id="fileInput" accept="image/*" />
-      </label>
-      <button id="downloadBtn" class="success" disabled>Download 4K PNG</button>
+    <div class="processing-overlay" id="processingOverlay">
+      <div class="spinner"></div>
+      <div>Auto-enhancing to 4K...</div>
     </div>
+  </div>
 
-    <div class="sliders">
-      <div class="slider-group">
-        <label for="sharpenSlider">Sharpen Strength: <span id="sharpenVal">0.8</span></label>
-        <input type="range" id="sharpenSlider" min="0" max="2" step="0.1" value="0.8" />
-      </div>
-      <div class="slider-group">
-        <label for="contrastSlider">Contrast Boost: <span id="contrastVal">115%</span></label>
-        <input type="range" id="contrastSlider" min="80" max="160" step="5" value="115" />
-      </div>
-      <div class="slider-group">
-        <label for="brightnessSlider">Brightness: <span id="brightnessVal">102%</span></label>
-        <input type="range" id="brightnessSlider" min="80" max="130" step="2" value="102" />
-      </div>
-    </div>
-
-    <div class="preview-area">
-      <div class="box">
-        <div class="box-label">Source (Camera / Upload)</div>
-        <video id="video" autoplay playsinline muted></video>
-        <canvas id="sourceCanvas"></canvas>
-      </div>
-      <div class="box">
-        <div class="box-label">Enhanced 4K Output</div>
-        <canvas id="outputCanvas"></canvas>
-      </div>
-    </div>
-
-    <div id="status">Ready. Start your camera or upload an image to begin.</div>
+  <div class="controls">
+    <button class="action-btn" id="retakeBtn">Retake</button>
+    <button id="captureBtn" title="Capture & Auto-Enhance 4K" disabled></button>
+    <button class="action-btn primary" id="downloadBtn">Save 4K</button>
+    <button id="switchCamBtn" title="Switch Camera">↻</button>
   </div>
 
   <script>
-    const startCamBtn = document.getElementById('startCamBtn');
-    const captureBtn = document.getElementById('captureBtn');
-    const fileInput = document.getElementById('fileInput');
-    const downloadBtn = document.getElementById('downloadBtn');
     const video = document.getElementById('video');
-    const sourceCanvas = document.getElementById('sourceCanvas');
-    const outputCanvas = document.getElementById('outputCanvas');
-    const sharpenSlider = document.getElementById('sharpenSlider');
-    const sharpenVal = document.getElementById('sharpenVal');
-    const contrastSlider = document.getElementById('contrastSlider');
-    const contrastVal = document.getElementById('contrastVal');
-    const brightnessSlider = document.getElementById('brightnessSlider');
-    const brightnessVal = document.getElementById('brightnessVal');
-    const status = document.getElementById('status');
+    const resultCanvas = document.getElementById('resultCanvas');
+    const statusBadge = document.getElementById('statusBadge');
+    const processingOverlay = document.getElementById('processingOverlay');
+    const captureBtn = document.getElementById('captureBtn');
+    const retakeBtn = document.getElementById('retakeBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const switchCamBtn = document.getElementById('switchCamBtn');
 
-    const srcCtx = sourceCanvas.getContext('2d');
     const offscreen = document.createElement('canvas');
     const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
-    const outCtx = outputCanvas.getContext('2d');
+    const outCtx = resultCanvas.getContext('2d');
 
-    let hasSource = false;
-    let debounceTimer = null;
+    let currentStream = null;
+    let useFrontCamera = false;
 
-    function updateSliderLabels() {
-      sharpenVal.textContent = sharpenSlider.value;
-      contrastVal.textContent = `${contrastSlider.value}%`;
-      brightnessVal.textContent = `${brightnessSlider.value}%`;
-    }
-
-    function scheduleReprocess() {
-      updateSliderLabels();
-      if (!hasSource) return;
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
-        processTo4K();
-      }, 150);
-    }
-
-    sharpenSlider.addEventListener('input', scheduleReprocess);
-    contrastSlider.addEventListener('input', scheduleReprocess);
-    brightnessSlider.addEventListener('input', scheduleReprocess);
-
-    // 1. Start the camera stream
-    startCamBtn.addEventListener('click', async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'environment' },
-          audio: false
-        });
-        video.srcObject = stream;
-        video.style.display = 'block';
-        sourceCanvas.style.display = 'none';
-        captureBtn.disabled = false;
-        status.textContent = 'Camera active. Click "Capture & Enhance 4K" when ready.';
-      } catch (err) {
-        status.textContent = `Camera error: ${err.message}. You can still use "Upload Image".`;
+    // 1. Automatically start camera on load
+    async function startCamera() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
       }
-    });
+      statusBadge.textContent = 'Starting camera...';
+      captureBtn.disabled = true;
 
-    // 2. Capture frame from camera
-    captureBtn.addEventListener('click', () => {
-      if (!video.videoWidth) return;
-      sourceCanvas.width = video.videoWidth;
-      sourceCanvas.height = video.videoHeight;
-      srcCtx.drawImage(video, 0, 0);
-      video.style.display = 'none';
-      sourceCanvas.style.display = 'block';
-      hasSource = true;
-      processTo4K();
-    });
+      try {
+        const constraints = {
+          video: {
+            facingMode: useFrontCamera ? 'user' : 'environment',
+            width: { ideal: 3840 },
+            height: { ideal: 2160 }
+          },
+          audio: false
+        };
+        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = currentStream;
+        await video.play();
 
-    // 3. Or load an image file
-    fileInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const img = new Image();
-      img.onload = () => {
-        sourceCanvas.width = img.width;
-        sourceCanvas.height = img.height;
-        srcCtx.drawImage(img, 0, 0);
-        video.style.display = 'none';
-        sourceCanvas.style.display = 'block';
-        hasSource = true;
-        URL.revokeObjectURL(img.src);
-        processTo4K();
-      };
-      img.src = URL.createObjectURL(file);
-    });
+        video.style.display = 'block';
+        resultCanvas.style.display = 'none';
+        captureBtn.style.display = 'block';
+        switchCamBtn.style.display = 'block';
+        retakeBtn.style.display = 'none';
+        downloadBtn.style.display = 'none';
 
-    // 4. Scale to 4K + apply contrast, brightness & sharpening convolution
-    function processTo4K() {
-      const srcW = sourceCanvas.width;
-      const srcH = sourceCanvas.height;
-      if (!srcW || !srcH) return;
-
-      status.textContent = 'Processing 4K enhancement locally...';
-
-      requestAnimationFrame(() => {
-        const MAX_W = 3840;
-        const MAX_H = 2160;
-        const scale = Math.min(MAX_W / srcW, MAX_H / srcH);
-        const targetW = Math.round(srcW * scale);
-        const targetH = Math.round(srcH * scale);
-
-        offscreen.width = targetW;
-        offscreen.height = targetH;
-
-        offCtx.imageSmoothingEnabled = true;
-        offCtx.imageSmoothingQuality = 'high';
-        offCtx.filter = `contrast(${contrastSlider.value}%) brightness(${brightnessSlider.value}%) saturate(108%)`;
-        offCtx.drawImage(sourceCanvas, 0, 0, targetW, targetH);
-        offCtx.filter = 'none';
-
-        const strength = parseFloat(sharpenSlider.value);
-        if (strength > 0) {
-          applySharpenFilter(offCtx, targetW, targetH, strength);
-        }
-
-        outputCanvas.width = targetW;
-        outputCanvas.height = targetH;
-        outCtx.drawImage(offscreen, 0, 0);
-
-        downloadBtn.disabled = false;
-        status.textContent = `Done! Enhanced to ${targetW}×${targetH} (4K) completely offline.`;
-      });
+        captureBtn.disabled = false;
+        statusBadge.textContent = 'Live • Auto 4K Ready';
+      } catch (err) {
+        statusBadge.textContent = 'Camera access needed (allow permissions)';
+        console.error(err);
+      }
     }
 
-    // 3×3 unsharp/edge-sharpening convolution matrix
-    function applySharpenFilter(ctx, width, height, strength) {
+    // 2. Capture frame & automatically clean/sharpen to 4K
+    captureBtn.addEventListener('click', () => {
+      if (!video.videoWidth || !video.videoHeight) return;
+
+      processingOverlay.style.display = 'flex';
+      statusBadge.textContent = 'Cleaning & upscaling...';
+
+      // Allow UI overlay to render before heavy pixel pass
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          autoEnhanceTo4K(video, video.videoWidth, video.videoHeight);
+        }, 30);
+      });
+    });
+
+    // 3. Automatic 4K upscaling, contrast balance, and edge sharpening
+    function autoEnhanceTo4K(source, srcW, srcH) {
+      const MAX_W = 3840;
+      const MAX_H = 2160;
+      const scale = Math.max(1, Math.min(MAX_W / srcW, MAX_H / srcH));
+      const targetW = Math.round(srcW * scale);
+      const targetH = Math.round(srcH * scale);
+
+      offscreen.width = targetW;
+      offscreen.height = targetH;
+
+      // High-quality interpolation + subtle automatic contrast/brightness/clarity boost
+      offCtx.imageSmoothingEnabled = true;
+      offCtx.imageSmoothingQuality = 'high';
+      offCtx.filter = 'contrast(114%) brightness(103%) saturate(106%)';
+      offCtx.drawImage(source, 0, 0, targetW, targetH);
+      offCtx.filter = 'none';
+
+      // Automatic multi-strength unsharp/de-blur convolution pass
+      applyAutoSharpen(offCtx, targetW, targetH, 0.9);
+
+      // Show enhanced 4K result
+      resultCanvas.width = targetW;
+      resultCanvas.height = targetH;
+      outCtx.drawImage(offscreen, 0, 0);
+
+      video.style.display = 'none';
+      resultCanvas.style.display = 'block';
+      processingOverlay.style.display = 'none';
+
+      // Switch buttons to Review mode
+      captureBtn.style.display = 'none';
+      switchCamBtn.style.display = 'none';
+      retakeBtn.style.display = 'inline-block';
+      downloadBtn.style.display = 'inline-block';
+
+      statusBadge.textContent = `Enhanced • ${targetW}×${targetH}`;
+    }
+
+    // 3×3 edge-sharpening convolution matrix to recover crispness from soft/blurry frames
+    function applyAutoSharpen(ctx, width, height, strength) {
       const imageData = ctx.getImageData(0, 0, width, height);
-      const src = imageData.data;
-      const copy = new Uint8ClampedArray(src);
+      const data = imageData.data;
+      const copy = new Uint8ClampedArray(data);
 
       const center = 1 + 4 * strength;
       const neighbor = -strength;
@@ -285,7 +292,7 @@
               copy[((y + 1) * width + x) * 4 + c] * neighbor +
               copy[(y * width + (x - 1)) * 4 + c] * neighbor +
               copy[(y * width + (x + 1)) * 4 + c] * neighbor;
-            src[idx + c] = val;
+            data[idx + c] = val;
           }
         }
       }
@@ -293,13 +300,33 @@
       ctx.putImageData(imageData, 0, 0);
     }
 
-    // 5. Export locally as PNG
+    // 4. Retake returns straight to live camera
+    retakeBtn.addEventListener('click', () => {
+      video.style.display = 'block';
+      resultCanvas.style.display = 'none';
+      captureBtn.style.display = 'block';
+      switchCamBtn.style.display = 'block';
+      retakeBtn.style.display = 'none';
+      downloadBtn.style.display = 'none';
+      statusBadge.textContent = 'Live • Auto 4K Ready';
+    });
+
+    // 5. Switch front/back camera
+    switchCamBtn.addEventListener('click', () => {
+      useFrontCamera = !useFrontCamera;
+      startCamera();
+    });
+
+    // 6. Save enhanced 4K image locally
     downloadBtn.addEventListener('click', () => {
       const link = document.createElement('a');
-      link.download = `enhanced-4k-${Date.now()}.png`;
-      link.href = outputCanvas.toDataURL('image/png');
+      link.download = `auto-4k-${Date.now()}.png`;
+      link.href = resultCanvas.toDataURL('image/png');
       link.click();
     });
+
+    // Boot camera immediately on page load
+    window.addEventListener('load', startCamera);
   </script>
 </body>
 </html>
